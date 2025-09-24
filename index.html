@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Battler v11 - 超火力版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'M PLUS Rounded 1c', sans-serif; background-color: #0c0a09; color: #f0f9ff; overflow: hidden; }
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+        #background-animation { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%); }
+        .glass-card { background: rgba(17, 24, 39, 0.7); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(55, 65, 81, 0.5); border-radius: 1.5rem; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45); }
+        .btn-base { transition: all 0.3s ease; position: relative; overflow: hidden; }
+        .btn-base:before { content: ''; position: absolute; top: 50%; left: 50%; width: 0; height: 0; background: rgba(59, 130, 246, 0.2); border-radius: 50%; transform: translate(-50%, -50%); transition: width 0.4s ease, height 0.4s ease; }
+        .btn-base:hover:not(:disabled):before { width: 250%; height: 250%; }
+        .btn-base:hover:not(:disabled) { border-color: rgba(96, 165, 250, 0.8); transform: translateY(-4px); box-shadow: 0 0 20px rgba(59, 130, 246, 0.4); }
+        .skill-btn { background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(75, 85, 99, 0.6); }
+        .bar-bg { background-color: rgba(17, 24, 39, 0.8); }
+        .bar-inner { transition: width 0.5s ease-in-out; }
+        .modal-backdrop { background-color: rgba(0, 0, 0, 0.85); backdrop-filter: blur(8px); }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 10%, 50%, 90% { transform: translateX(-5px); } 30%, 70% { transform: translateX(5px); } }
+        .shake { animation: shake 0.5s; }
+        @keyframes ultimate-glow { 0%, 100% { box-shadow: 0 0 15px 5px rgba(168, 85, 247, 0.4); } 50% { box-shadow: 0 0 25px 10px rgba(168, 85, 247, 0.7); } }
+        .ultimate-btn-ready { animation: ultimate-glow 2s infinite ease-in-out; border-color: #c084fc; background-image: linear-gradient(to right, #a855f7, #7e22ce); }
+        @keyframes screen-flash-anim { 0% { opacity: 0; } 50% { opacity: 0.3; } 100% { opacity: 0; } }
+        .screen-flash { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; pointer-events: none; z-index: 100; opacity: 0; }
+        .screen-flash.active { animation: screen-flash-anim 0.3s ease-out; }
+        @keyframes float-up-anim { to { transform: translateY(-80px); opacity: 0; } }
+        .damage-popup { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); font-size: 2.5rem; font-weight: 900; pointer-events: none; animation: float-up-anim 1.5s ease-out forwards; }
+        .damage-popup.player { color: #f87171; text-shadow: 0 0 5px #ef4444; }
+        .damage-popup.cpu { color: #facc15; text-shadow: 0 0 5px #eab308; }
+        .damage-popup.heal { color: #4ade80; text-shadow: 0 0 5px #22c55e; }
+        .damage-popup.ultimate { color: #c084fc; text-shadow: 0 0 10px #a855f7; font-size: 3.5rem; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-2 sm:p-4">
+    <div id="background-animation"></div>
+    <div id="screen-flash" class="screen-flash"></div>
+
+    <div id="game-container" class="w-full max-w-6xl mx-auto glass-card overflow-hidden">
+        <header class="text-center p-4 border-b border-gray-700/50">
+            <h1 class="text-3xl font-bold font-orbitron text-sky-300 tracking-widest" style="text-shadow: 0 0 10px #60a5fa, 0 0 20px #60a5fa;">PHYSICS BATTLER</h1>
+        </header>
+
+        <main class="p-4 md:p-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start mb-6">
+                <!-- Player Card -->
+                <div id="player-card" class="glass-card p-4 sm:p-6 rounded-2xl text-center relative">
+                    <h2 class="text-2xl font-bold mb-2">PLAYER</h2>
+                    <div class="w-full bar-bg rounded-full h-6 overflow-hidden border-2 border-gray-700"><div id="player-hp-bar" class="bg-gradient-to-r from-sky-400 to-cyan-300 h-full rounded-full bar-inner"></div></div>
+                    <p id="player-hp-text" class="mt-2 text-lg font-semibold font-orbitron"></p>
+                    <div class="mt-2 w-full bar-bg rounded-full h-4 overflow-hidden border border-gray-700"><div id="player-ep-bar" class="bg-gradient-to-r from-amber-400 to-orange-400 h-full rounded-full bar-inner"></div></div>
+                    <p id="player-ep-text" class="mt-1 text-sm font-semibold font-orbitron"></p>
+                    <div class="mt-2 w-full bar-bg rounded-full h-4 overflow-hidden border border-gray-700"><div id="player-ultimate-bar" class="bg-gradient-to-r from-purple-500 to-fuchsia-500 h-full rounded-full bar-inner"></div></div>
+                    <p id="player-ultimate-text" class="mt-1 text-sm font-semibold font-orbitron"></p>
+                     <div id="player-status-icons" class="mt-2 h-6 flex justify-center items-center space-x-2"></div>
+                </div>
+                <!-- CPU Card -->
+                <div id="cpu-card" class="glass-card p-4 sm:p-6 rounded-2xl text-center relative">
+                    <h2 id="cpu-name" class="text-2xl font-bold mb-2"></h2>
+                    <div class="w-full bar-bg rounded-full h-6 overflow-hidden border-2 border-gray-700"><div id="cpu-hp-bar" class="bg-gradient-to-r from-red-500 to-rose-400 h-full rounded-full bar-inner"></div></div>
+                    <p id="cpu-hp-text" class="mt-2 text-lg font-semibold font-orbitron"></p>
+                    <div class="mt-10 h-6"></div>
+                    <div id="cpu-status-icons" class="mt-2 h-6 flex justify-center items-center space-x-2"></div>
+                </div>
+            </div>
+            
+            <div class="border-t border-gray-700/50 pt-4">
+                <div id="skill-buttons" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 sm:gap-4"></div>
+                <div class="mt-4 text-center">
+                     <button id="ultimate-skill-btn" class="btn-base skill-btn text-white font-bold py-3 px-8 rounded-xl w-full md:w-1/2 text-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                        ULTIMATE
+                    </button>
+                </div>
+            </div>
+        </main>
+        
+        <div id="log-text" class="h-36 overflow-y-auto p-4 font-mono text-sm border-t border-gray-700/50 space-y-2"></div>
+    </div>
+
+    <!-- Modals -->
+    <div id="question-modal" class="hidden fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50"><div class="glass-card p-8 w-full max-w-lg"><h3 id="question-title" class="text-xl font-bold font-orbitron mb-2 text-sky-300"></h3><p id="question-text" class="text-lg mb-6"></p><div id="options-container" class="grid grid-cols-2 gap-4"></div></div></div>
+    <div id="result-modal" class="hidden fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50"><div class="glass-card p-8 w-full max-w-md text-center"><h3 id="result-title" class="text-5xl font-bold font-orbitron mb-4"></h3><p id="result-message" class="text-lg mb-8"></p><button id="restart-button" class="btn-base skill-btn text-white font-bold py-3 px-8 rounded-lg text-lg">CONTINUE</button></div></div>
+    
+<script>
+// DOM Elements
+const player = { card: document.getElementById('player-card'), hpBar: document.getElementById('player-hp-bar'), hpText: document.getElementById('player-hp-text'), epBar: document.getElementById('player-ep-bar'), epText: document.getElementById('player-ep-text'), ultimateBar: document.getElementById('player-ultimate-bar'), ultimateText: document.getElementById('player-ultimate-text'), statusIcons: document.getElementById('player-status-icons') };
+const cpu = { card: document.getElementById('cpu-card'), name: document.getElementById('cpu-name'), hpBar: document.getElementById('cpu-hp-bar'), hpText: document.getElementById('cpu-hp-text'), statusIcons: document.getElementById('cpu-status-icons') };
+const skillButtonsContainer = document.getElementById('skill-buttons');
+const ultimateSkillBtn = document.getElementById('ultimate-skill-btn');
+const logText = document.getElementById('log-text');
+const screenFlash = document.getElementById('screen-flash');
+const questionModal = { el: document.getElementById('question-modal'), title: document.getElementById('question-title'), text: document.getElementById('question-text'), options: document.getElementById('options-container') };
+const resultModal = { el: document.getElementById('result-modal'), title: document.getElementById('result-title'), message: document.getElementById('result-message'), restartBtn: document.getElementById('restart-button') };
+
+// Game State
+let playerStats, cpuStats;
+let isPlayerTurn = true, currentSkill = null;
+
+// Skills Data (gq = generateQuestion, gO = generateOptions)
+const gO = (c, min, max, p, type='float') => { let o=new Set([c]); while(o.size<4){ let w; if (type==='exp'){ w = (Math.random()*(max-min)+min).toExponential(p); } else { w=parseFloat((Math.random()*(max-min)+min).toFixed(p)); } if(w!==c)o.add(w); } return Array.from(o).sort(()=>Math.random()-.5); };
+const skills = [ { name: "運動方程式", formula: "F=ma", epCost: 10, type: "attack", gq: () => { const m=Math.floor(Math.random()*10)+2,a=Math.floor(Math.random()*10)+2,c=m*a; return { q:`質量${m}kgの物体に${a}m/s²の加速度を与える力Fは何N？`, o:gO(c,10,120,0), c:c, d:Math.round(c*5.5) } } }, { name: "運動エネルギー", formula: "K=½mv²", epCost: 18, type: "attack", gq: () => { const m=(Math.floor(Math.random()*5)+2)*2,v=Math.floor(Math.random()*5)+4,c=.5*m*v*v; return { q:`質量${m}kg,速さ${v}m/sの運動エネルギーKは何J？`, o:gO(c,50,400,0), c:c, d:Math.round(c*4.0) } } }, { name: "位置エネルギー", formula: "U=mgh", epCost: 28, type: "attack", gq: () => { const m=Math.floor(Math.random()*10)+5,h=Math.floor(Math.random()*10)+10,g=9.8,c=parseFloat((m*g*h).toFixed(1)); return { q:`質量${m}kgの物体を高さ${h}mに上げた位置エネルギーUは何J？(g=9.8)`, o:gO(c,500,3000,1), c:c, d:Math.round(c*0.75) } } }, { name: "仕事の原理", formula: "W=Fx", epCost: 12, type: "attack", gq: () => { const F=Math.floor(Math.random()*15+5)*10,x=Math.floor(Math.random()*8)+2,c=F*x; return { q:`${F}Nの力で${x}m動かした仕事Wは何J？`, o:gO(c,200,1500,0), c:c, d:Math.round(c*1.25) } } }, { name: "力のモーメント", formula: "M=Fd", epCost: 15, type: "debuff", gq: () => { const F=Math.floor(Math.random()*10+5)*10,d=(Math.random()*3+.5).toFixed(1),c=parseFloat((F*d).toFixed(1)); return { q:`支点から${d}mに${F}Nの力を加えたモーメントMは何N・m？`, o:gO(c,50,500,1), c:c, d:100, e:{type:'defense_down',val:.3,turns:3}} } }, { name: "エネルギー保存則", formula: "E=const.", epCost: 25, type: "heal", gq: () => { const iK=Math.floor(Math.random()*500)+100,fU=Math.floor(Math.random()*iK),c=iK-fU; return { q:`運動エネルギー${iK}Jの物体が${fU}Jの位置まで到達。残りの運動エネルギーは何J？`, o:gO(c,1,500,0), c:c, h:Math.round(c*.3)+25} } }, { name: "オームの法則", formula: "V=IR", epCost: 10, type: "attack", gq: () => { const I=(Math.random()*4.5+.5).toFixed(1),R=Math.floor(Math.random()*9+2)*10,c=parseFloat((I*R).toFixed(1)); return { q:`${R}Ωの抵抗に${I}Aの電流が流れる電圧Vは何V？`, o:gO(c,50,500,1), c:c, d:Math.round(c*6.0) } } }, { name: "クーロンの法則", formula: "F=k(q₁q₂)/r²", epCost: 22, type: "attack", gq: () => { const k="9e⁹",q1=Math.floor(Math.random()*5+1)*1e-6,q2=Math.floor(Math.random()*5+1)*1e-6,r=Math.floor(Math.random()*3+1)/10,c=parseFloat(((9e9*q1*q2)/(r*r)).toPrecision(2)); return { q:`${q1.toExponential(1)}Cと${q2.toExponential(1)}Cの電荷が${r}m離れている力Fは何N？(k=${k})`, o:gO(c,1,1000,0), c:c, d:Math.round(c*4.5)} } }, { name: "ジュールの法則", formula: "Q=I²Rt", epCost: 18, type: "debuff", gq: () => { const I=Math.floor(Math.random()*3)+2,R=Math.floor(Math.random()*8+2)*10,t=Math.floor(Math.random()*5+1)*10,c=I*I*R*t; return { q:`${R}Ωの抵抗に${I}Aの電流を${t}秒流した熱量Qは何J？`, o:gO(c,1000,30000,0), c:c, d:125, e:{type:'burn',val:25,turns:3}} } }, { name: "コンデンサー", formula: "U=½CV²", epCost: 20, type: "buff", gq: () => { const C=Math.floor(Math.random()*8+2)*10,V=Math.floor(Math.random()*5+5)*10,c=.5*C*1e-6*V*V; return { q:`${C}μFのコンデンサーを${V}Vで充電したエネルギーUは何J？`, o:gO(c,0.001,0.05,3), c:c, e:{type:'attack_up',val:.5,turns:3}} } }, { name: "波の基本式", formula: "v=fλ", epCost: 15, type: "attack", gq: () => { const f=Math.floor(Math.random()*10+5)*10,l=(Math.random()*2.5+.5).toFixed(1),c=parseFloat((f*l).toFixed(1)); return { q:`振動数${f}Hz,波長${l}mの波の速さvは何m/s？`, o:gO(c,100,500,1), c:c, d:Math.round(c*2.5) } } }, { name: "熱量保存", formula: "Q=mcΔT", epCost: 20, type: "attack", gq: () => { const m=Math.floor(Math.random()*5+2)*100,c="4.2",dT=Math.floor(Math.random()*10+5),corr=m*4.2*dT; return { q:`${m}gの水の温度を${dT}℃上げる熱量Qは何J？(水の比熱${c})`, o:gO(corr,1000,20000,0), c:corr, d:Math.round(corr/16)} } }, { name: "光子のエネルギー", formula: "E=hf", epCost: 25, type: "attack", gq: () => { const h="6.6e-34",f=Math.floor(Math.random()*5+5)*1e14,c=parseFloat((6.6e-34*f).toPrecision(2)); return { q:`振動数${f.toExponential(1)}Hzの光子のエネルギーEは何J？(h=${h})`, o:gO(c.toExponential(1),1e-20,1e-18,1,'exp'), c:c.toExponential(1), d:Math.round(c*1e19*20)} } }, { name: "運動量と力積", formula: "I=FΔt", epCost: 12, type: "attack", gq: () => { const F=Math.floor(Math.random()*20+10)*10, dt=parseFloat((Math.random()*0.4+0.1).toFixed(1)), c=parseFloat((F*dt).toFixed(1)); return { q:`物体を${F}Nの力で${dt}秒押した力積Iは何N・s？`, o:gO(c,10,200,1), c:c, d:Math.round(c*12.5)} } }, { name: "万有引力", formula: "F=Gm₁m₂/r²", epCost: 20, type: "debuff", gq: () => { const m1="6.0e24", m2=Math.floor(Math.random()*5+1)*1000, r="6.4e6", G="6.7e-11", c=parseFloat(((6.7e-11*6e24*m2)/((6.4e6)**2)).toPrecision(2)); return { q:`地球(質量${m1}kg)上の質量${m2}kgの万有引力Fは何N？(半径${r}m, G=${G})`, o:gO(c,1000,10000,0), c:c, d:150, e:{type:'defense_down',val:.2,turns:2}} } }, { name: "摩擦熱", formula: "Q=μ'W", epCost: 18, type: "debuff", gq: () => { const mu=0.5, N=Math.floor(Math.random()*5+2)*10, d=Math.floor(Math.random()*8+2), c=mu*N*d; return { q:`動摩擦係数${mu}の床で${N}Nの物体を${d}m動かした時の摩擦熱Qは何J？`, o:gO(c,50,500,0), c:c, d:100, e:{type:'attack_down',val:.3,turns:2}} } }, { name: "単振動", formula: "F=-kx", epCost: 25, type: "debuff", gq: () => { const k=Math.floor(Math.random()*5+2)*10, x=Math.random().toFixed(1), c=-(k*x); return { q:`ばね定数${k}N/mのばねを${x}m伸ばした時の復元力Fは何N？`, o:gO(c, -50, -10, 0), c:c, d: 50, e:{type:'stun',turns:1}} } }, { name: "光電効果", formula: "K=hf-W", epCost: 20, type: "attack", gq: () => { const E=Math.floor(Math.random()*3+5), W=Math.floor(Math.random()*2+2), c=E-W; return { q:`エネルギー${E}eVの光を仕事関数${W}eVの金属に当てた。光電子の運動エネルギーKは何eV？`, o:gO(c,1,5,0), c:c, d: 300, e:{type:'shield_break'}} } }, { name: "ドップラー効果", formula: "f'=Vf/(V-v)", epCost: 18, type: "buff", gq: () => { const V=340, v=Math.floor(Math.random()*5+5)*2, f=Math.floor(Math.random()*5+5)*100, c=Math.round(V*f/(V-v)); return { q:`音源が${v}m/sで近づく。${f}Hzの音が何Hzに聞こえる？(音速${V}m/s)`, o:gO(c, 500, 2000, 0), c:c, e:{type:'evasion_up',val:0.5,turns:2}} } }, { name: "浮力", formula: "F=ρVg", epCost: 15, type: "buff", gq: () => { const V=Math.floor(Math.random()*5+2), c=1000*V*9.8; return { q:`体積${V}m³の物体が水中にある。浮力Fは何N？(水の密度1000kg/m³, g=9.8)`, o:gO(c,10000, 100000, 0), c:c, e:{type:'gravity_nullify', turns:1}} } }];
+const ultimateSkill = { name: "シュバルツシルト半径", formula: "Rs=2GM/c²", type: "ultimate", gq: () => { const G = 6.7e-11, M_sun = 2.0e30, c_val = 3.0e8; const mass_multiplier = Math.floor(Math.random() * 4) + 2; const M = mass_multiplier * M_sun; const Rs_m = (2 * G * M) / (c_val * c_val); const Rs_km = (Rs_m / 1000).toFixed(1); return { q: `太陽の${mass_multiplier}倍の質量のブラックホールのシュバルツシルト半径は何km？ (G=${G.toExponential(1)}, 太陽質量=${M_sun.toExponential(1)}kg, c=${c_val.toExponential(1)}m/s)`, o: gO(Rs_km, 1.0, 20.0, 1), c: Rs_km, d: 2500 }; } };
+
+// Helper Functions
+function addLog(m, c="text-gray-300") { const p=document.createElement('p'); p.innerHTML=`> ${m}`; logText.prepend(p); }
+function triggerAnimation(el, anim) { el.classList.add(anim); setTimeout(() => el.classList.remove(anim), 500); }
+function flashScreen() { screenFlash.classList.add('active'); setTimeout(() => screenFlash.classList.remove('active'), 300); }
+function showDamagePopup(value, target, type) {
+    const el = document.createElement('div');
+    el.textContent = value;
+    el.className = `damage-popup font-orbitron ${type}`;
+    target.appendChild(el);
+    setTimeout(() => el.remove(), 1500);
+}
+
+// UI Update
+function updateUI() {
+    player.hpText.textContent = `HP: ${playerStats.hp} / ${playerStats.maxHp}`;
+    player.hpBar.style.width = `${(playerStats.hp / playerStats.maxHp) * 100}%`;
+    player.epText.textContent = `EP: ${playerStats.ep} / ${playerStats.maxEp}`;
+    player.epBar.style.width = `${(playerStats.ep / playerStats.maxEp) * 100}%`;
+    player.ultimateText.textContent = `ULTIMATE: ${playerStats.ultimateGauge} / 100`;
+    player.ultimateBar.style.width = `${playerStats.ultimateGauge}%`;
+    cpu.name.textContent = cpuStats.name;
+    cpu.hpText.textContent = `HP: ${cpuStats.hp} / ${cpuStats.maxHp}`;
+    cpu.hpBar.style.width = `${(cpuStats.hp / cpuStats.maxHp) * 100}%`;
+    updateStatusIcons(player.statusIcons, playerStats.buffs);
+    updateStatusIcons(cpu.statusIcons, cpuStats.debuffs);
+    document.querySelectorAll('.skill-btn').forEach(btn => {
+        const skill = skills.find(s => s.name === btn.dataset.skill);
+        btn.disabled = !skill || skill.epCost > playerStats.ep || !isPlayerTurn;
+        btn.classList.toggle('opacity-50', btn.disabled);
+    });
+    ultimateSkillBtn.disabled = playerStats.ultimateGauge < 100 || !isPlayerTurn;
+    ultimateSkillBtn.classList.toggle('ultimate-btn-ready', playerStats.ultimateGauge >= 100 && isPlayerTurn);
+}
+function updateStatusIcons(container, effects) { container.innerHTML = ''; effects.forEach(e => { const i=document.createElement('span'); let t='',l='',c=''; switch(e.type){ case 'defense_down':t='🛡️↓';l=`防御ダウン(${e.turns}T)`;c='text-blue-400';break; case 'attack_up':t='⚔️↑';l=`攻撃UP(${e.turns}T)`;c='text-yellow-400';break; case 'attack_down':t='⚔️↓';l=`攻撃ダウン(${e.turns}T)`;c='text-yellow-400';break; case 'burn':t='🔥';l=`燃焼(${e.val}dmg/T, ${e.turns}T)`;c='text-orange-500';break; case 'stun':t='😵';l=`スタン(${e.turns}T)`;c='text-purple-400';break; case 'evasion_up':t='💨';l=`回避UP(${e.turns}T)`;c='text-gray-300';break; case 'gravity_nullify':t='🎈';l=`浮力(${e.turns}T)`;c='text-cyan-300';break; } i.textContent=t;i.title=l;i.className=`text-lg ${c}`;container.appendChild(i); }); }
+
+// Battle Logic
+function onSkillSelect(skill) {
+    if(!isPlayerTurn || (skill.type !== 'ultimate' && playerStats.ep < skill.epCost) || (skill.type === 'ultimate' && playerStats.ultimateGauge < 100)) return;
+    currentSkill = skill;
+    const qData = skill.gq();
+    questionModal.title.innerHTML = `${skill.name} <span class="text-sm text-gray-400">${skill.formula}</span>`;
+    questionModal.text.textContent = qData.q;
+    questionModal.options.innerHTML = '';
+    qData.o.forEach(opt => {
+        const b = document.createElement('button');
+        b.className = "btn-base skill-btn text-white font-bold py-3 px-4 rounded-lg";
+        b.textContent = opt;
+        b.onclick = () => checkAnswer(opt, qData);
+        questionModal.options.appendChild(b);
+    });
+    questionModal.el.classList.remove('hidden');
+}
+
+function checkAnswer(selected, qData) {
+    questionModal.el.classList.add('hidden');
+    isPlayerTurn = false;
+    if (currentSkill.type === 'ultimate') {
+        playerStats.ultimateGauge = 0;
+    } else {
+        playerStats.ep -= currentSkill.epCost;
+    }
+
+    if (selected.toString() === qData.c.toString()) {
+        addLog(`<b><span class="text-green-400">計算成功！</span></b> 「${currentSkill.name}」を発動！`);
+        playerStats.ultimateGauge = Math.min(100, playerStats.ultimateGauge + 35 + (currentSkill.epCost || 0));
+        switch(currentSkill.type){
+            case "attack": handleAttack(qData); break;
+            case "debuff": handleDebuff(qData); break;
+            case "heal": handleHeal(qData); break;
+            case "buff": handleBuff(qData); break;
+            case "ultimate": handleAttack(qData); break;
+        }
+    } else {
+        addLog(`<b><span class="text-red-400">計算ミス！</span></b> 「${currentSkill.name}」は不発...`);
+    }
+    updateUI();
+    if (checkGameStatus()) return;
+    setTimeout(cpuTurn, 2000);
+}
+
+function handleAttack(qData) {
+    let damage = qData.d || 0;
+    const isUltimate = currentSkill.type === 'ultimate';
+    flashScreen();
+    const attackUp = playerStats.buffs.find(b => b.type === 'attack_up');
+    if (attackUp) { damage = Math.round(damage * (1 + attackUp.val)); addLog(`攻撃力UP効果！`, 'text-yellow-300'); }
+    const defenseDown = cpuStats.debuffs.find(d => d.type === 'defense_down');
+    if (defenseDown) { damage = Math.round(damage * (1 + defenseDown.val)); addLog(`${cpuStats.name}の防御力がダウンしている！`, 'text-blue-400'); }
+    if (qData.e && qData.e.type === 'shield_break') { const shield = cpuStats.debuffs.find(d => d.type === 'shield'); if(shield){ cpuStats.debuffs = cpuStats.debuffs.filter(d => d.type !== 'shield'); addLog(`光電効果で${cpuStats.name}のシールドを破壊！`, 'text-cyan-400'); } }
+    cpuStats.hp = Math.max(0, cpuStats.hp - damage);
+    showDamagePopup(damage, cpu.card, isUltimate ? 'ultimate' : 'cpu');
+    triggerAnimation(cpu.card, 'shake');
+}
+
+function addEffect(targetEffects, effect) {
+    const existing = targetEffects.find(e => e.type === effect.type);
+    if (existing) { existing.turns = Math.max(existing.turns, effect.turns); if(effect.val) existing.val = effect.val; } 
+    else { targetEffects.push({ ...effect }); }
+}
+function handleDebuff(qData) {
+    if(qData.d > 0) handleAttack(qData);
+    addEffect(cpuStats.debuffs, qData.e);
+    let eT = '';
+    if (qData.e.type === 'defense_down') eT = '防御力が低下！';
+    if (qData.e.type === 'attack_down') eT = '攻撃力が低下！';
+    if (qData.e.type === 'burn') eT = '燃焼状態になった！';
+    if (qData.e.type === 'stun') eT = 'スタン状態になった！';
+    addLog(`${cpuStats.name}は${eT}`, "text-blue-400");
+}
+function handleHeal(qData) { 
+    playerStats.hp = Math.min(playerStats.maxHp, playerStats.hp + qData.h); 
+    showDamagePopup(`+${qData.h}`, player.card, 'heal');
+}
+function handleBuff(qData) { addEffect(playerStats.buffs, qData.e); let eT = ''; if (qData.e.type === 'attack_up') eT = '攻撃力が上昇！'; if (qData.e.type === 'evasion_up') eT = '回避が上昇！'; if (qData.e.type === 'gravity_nullify') eT = '浮力を得た！'; addLog(`プレイヤーは${eT}`, "text-yellow-300"); }
+
+function cpuTurn() {
+    addLog(`${cpuStats.name}のターン！`);
+    tickDownEffects();
+    const stun = cpuStats.debuffs.find(d => d.type === 'stun');
+    if (stun) {
+        addLog(`${cpuStats.name}はスタンしていて動けない！`, 'text-purple-400');
+    } else {
+        let damage = cpuStats.attack + Math.floor(Math.random() * 10);
+        const attackDown = cpuStats.debuffs.find(d => d.type === 'attack_down');
+        if (attackDown) { damage = Math.round(damage * (1 - attackDown.val)); addLog(`${cpuStats.name}の攻撃力がダウンしている！`, 'text-red-400'); }
+        const evasionUp = playerStats.buffs.find(b => b.type === 'evasion_up');
+        if (evasionUp && Math.random() < evasionUp.val) {
+            addLog(`プレイヤーは${cpuStats.name}の攻撃を回避した！`, 'text-gray-300');
+        } else {
+            playerStats.hp = Math.max(0, playerStats.hp - damage);
+            showDamagePopup(damage, player.card, 'player');
+            triggerAnimation(player.card, 'shake');
+        }
+    }
+    const epRecovery = Math.floor(playerStats.maxEp * 0.15);
+    playerStats.ep = Math.min(playerStats.maxEp, playerStats.ep + epRecovery);
+    updateUI();
+    if (checkGameStatus()) return;
+    isPlayerTurn = true;
+    updateUI();
+    addLog("あなたのターンです。");
+}
+
+function tickDownEffects() {
+    const tick = (effects, owner, ownerName, isPlayer) => {
+        return effects.map(effect => {
+            if (effect.type === 'burn' && owner.hp > 0) {
+                owner.hp = Math.max(0, owner.hp - effect.val);
+                addLog(`${ownerName}は燃焼で${effect.val}のダメージ！`, 'text-orange-500');
+                const card = isPlayer ? player.card : cpu.card;
+                showDamagePopup(effect.val, card, isPlayer ? 'player' : 'cpu');
+                triggerAnimation(card, 'shake');
+            }
+            effect.turns--;
+            return effect;
+        }).filter(effect => {
+            if (effect.turns > 0) return true;
+            addLog(`${ownerName}の${effect.type}の効果が切れた。`);
+            return false;
+        });
+    };
+    playerStats.buffs = tick(playerStats.buffs, playerStats, "プレイヤー", true);
+    cpuStats.debuffs = tick(cpuStats.debuffs, cpuStats, cpuStats.name, false);
+}
+
+function checkGameStatus() { if (playerStats.hp <= 0) { endGame(false); return true; } if (cpuStats.hp <= 0) { endGame(true); return true; } return false; }
+function endGame(playerWins) { isPlayerTurn = false; resultModal.title.textContent = playerWins ? "VICTORY" : "DEFEAT"; resultModal.title.className = `text-5xl font-bold font-orbitron mb-4 ${playerWins ? 'text-sky-300' : 'text-red-500'}`; resultModal.message.textContent = playerWins ? "世界の法則は見事、あなたによって守られた！" : "法則が乱れ、世界は混沌に包まれた...。"; setTimeout(() => resultModal.el.classList.remove('hidden'), 1000); }
+
+// Initialization
+function initGame() {
+    playerStats = { hp: 200, maxHp: 200, ep: 100, maxEp: 100, ultimateGauge: 0, buffs: [] };
+    cpuStats = { name: 'カオス・エンティティ', hp: 2500, maxHp: 2500, attack: 25, debuffs: [] };
+    
+    isPlayerTurn = true;
+    resultModal.el.classList.add('hidden');
+    logText.innerHTML = '';
+    addLog("戦闘開始！物理の法則で敵を打ち破れ！");
+
+    skillButtonsContainer.innerHTML = '';
+    skills.forEach(s => {
+        const b = document.createElement('button');
+        b.className = "btn-base skill-btn text-white font-bold p-2 rounded-xl text-xs";
+        b.innerHTML = `<p class="font-semibold">${s.name}</p><p class="text-xs text-sky-300 font-orbitron">${s.formula}</p><p class="text-xs text-amber-300">EP:${s.epCost}</p>`;
+        b.dataset.skill = s.name;
+        b.addEventListener('click', () => onSkillSelect(s));
+        skillButtonsContainer.appendChild(b);
+    });
+    
+    ultimateSkillBtn.addEventListener('click', () => onSkillSelect(ultimateSkill));
+    resultModal.restartBtn.addEventListener('click', initGame);
+
+    updateUI();
+}
+
+initGame();
+</script>
+</body>
+</html>
